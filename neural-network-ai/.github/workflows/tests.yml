@@ -1,0 +1,79 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.8', '3.9', '3.10']
+
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+    
+    - name: Run tests
+      run: |
+        pytest tests/ -v --tb=short
+    
+    - name: Run linting
+      run: |
+        pip install flake8
+        flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
+    
+    - name: Test model creation
+      run: |
+        python -c "
+        import torch
+        from src.model import create_model
+        
+        # Test advanced model
+        model = create_model('advanced', num_classes=10)
+        x = torch.randn(2, 3, 32, 32)
+        y = model(x)
+        assert y.shape == (2, 10), f'Expected (2, 10), got {y.shape}'
+        
+        # Test lightweight model
+        model = create_model('lightweight', num_classes=10)
+        y = model(x)
+        assert y.shape == (2, 10), f'Expected (2, 10), got {y.shape}'
+        
+        print('✓ All model tests passed')
+        "
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 pylint
+    
+    - name: Lint with flake8
+      run: |
+        flake8 src/ --count --exit-zero --max-complexity=10 --max-line-length=100 --statistics
+    
+    - name: Lint with pylint
+      run: |
+        pylint src/ --disable=all --enable=E,F --exit-zero || true
